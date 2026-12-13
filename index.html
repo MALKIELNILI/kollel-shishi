@@ -74,6 +74,21 @@ function lastFridayStr(yyyymm){
   return d.toLocaleDateString('he-IL',{day:'numeric',month:'long'});
 }
 
+// שישי שחל בראש חודש או בחול המועד (סוכות ופסח): שעת הכניסה 9:15 במקום 9:00, כלומר כל הסף זז ב-15 דקות (900 שניות)
+function isSpecialFriday(yyyymmdd){
+  const[y,m,d]=yyyymmdd.split('-').map(Number);
+  const dt=new Date(y,m-1,d);
+  if(dt.getDay()!==5)return false;
+  let p;
+  try{p=Object.fromEntries(new Intl.DateTimeFormat('en-u-ca-hebrew',{day:'numeric',month:'long'}).formatToParts(dt).map(x=>[x.type,x.value]));}
+  catch{return false;}
+  const hd=Number(p.day), hm=p.month;
+  if(hd===1||hd===30)return true;                              // ראש חודש (יום 30 הוא ראש חודש של החודש הבא)
+  if((hm==='Tishri'||hm==='Nisan')&&hd>=16&&hd<=20)return true; // חול המועד סוכות / פסח
+  return false;
+}
+const arrivalShiftSec=yyyymmdd=>isSpecialFriday(yyyymmdd)?900:0;
+
 function fbSet(path,val){db.ref(`${FB_PATH}/${path}`).set(val);}
 function fbListen(path,cb){
   const ref=db.ref(`${FB_PATH}/${path}`);
@@ -281,7 +296,7 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
     // לחיצה אחת: גם מסמנת שהאברך נוכח, וגם מ-9:05 ומעלה מנכה איחור אחד לחודש
     db.ref(`${FB_PATH}/months/${nowKey()}/${mem.id}`).transaction(d=>{
       const x=d||{lates:0,absents:0,confirmed:false};
-      return{...x,lates:(x.lates||0)+(secs>=9*3600+300?1:0),confirmed:true};
+      return{...x,lates:(x.lates||0)+(secs>=9*3600+300+arrivalShiftSec(todayKey())?1:0),confirmed:true};
     });
   };
   // דוח הגעות לחודש: לכל אברך, שעת ההגעה בכל יום שישי, וכמה פעמים הגיע בין 9:01 ל-9:05 (נחשב איחור) וכמה אחרי 9:05
@@ -296,9 +311,9 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
     let inWindow=0,late=0,near=0;
     const times=fridays.map(f=>{
       const t=allArrivals[f]?.[mem.id]||null;
-      const v=toSec(t);
-      if(v!==null&&v>=9*3600+60&&v<=9*3600+300)near++;
-      if(v!==null&&v>=9*3600+60){if(v<9*3600+300)inWindow++;else late++;}
+      const v=toSec(t), o=arrivalShiftSec(f);
+      if(v!==null&&v>=9*3600+60+o&&v<=9*3600+300+o)near++;
+      if(v!==null&&v>=9*3600+60+o){if(v<9*3600+300+o)inWindow++;else late++;}
       return t;
     });
     return{times,inWindow,late,near};
@@ -423,8 +438,7 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
           return(d.lates||0)||(d.absents||0)||(d.early||0)?{mem,d,net:getNet(mem)}:null;
         }).filter(Boolean);
         const pending=members.map(mem=>{
-          const times=fridays.map(f=>allArrivals[f]?.[mem.id]||null).filter(Boolean);
-          const early=times.filter(t=>{const v=toSec(t);return v>=9*3600+60&&v<9*3600+300;});
+          const early=fridays.map(f=>({f,t:allArrivals[f]?.[mem.id]||null})).filter(x=>x.t).filter(x=>{const v=toSec(x.t),o=arrivalShiftSec(x.f);return v>=9*3600+60+o&&v<9*3600+300+o;}).map(x=>x.t);
           return early.length?{mem,early}:null;
         }).filter(Boolean);
         return(
@@ -549,7 +563,7 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
                   🚪 יצא
                 </button>
               )}
-              {arrivals[mem.id]&&toSec(arrivals[mem.id])>=9*3600+300&&!cancelled[mem.id]&&(
+              {arrivals[mem.id]&&toSec(arrivals[mem.id])>=9*3600+300+arrivalShiftSec(todayKey())&&!cancelled[mem.id]&&(
                 <button onClick={()=>cancelLate(mem)}
                   style={{padding:'9px 14px',background:'#fff7ed',color:'#c2410c',border:'1.5px solid #fdba74',borderRadius:9,fontWeight:700,cursor:'pointer',fontSize:13}}>
                   ↺ בטל איחור של היום
