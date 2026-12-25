@@ -415,7 +415,7 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
               <div style={{color:'#a7f3d0',fontSize:12,fontWeight:600}}>בקשה ממאיר — {nFridays} ימי שישי, {members.length} אברכים</div>
               <div style={{color:'#fff',fontWeight:800,fontSize:14,marginTop:2}}>סכום לגביה החודש</div>
             </div>
-            <div style={{color:'#fde68a',fontWeight:800,fontSize:28}}>₪{fmt(MEIR_BASE[nFridays]+meirAdded*MEIR_PER_ADDED[nFridays])}</div>
+            <div style={{color:'#fde68a',fontWeight:800,fontSize:28}}>₪{fmt(MEIR_BASE[nFridays])}</div>
           </div>
         </div>
       )}
