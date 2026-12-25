@@ -326,6 +326,12 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
     if(f===todayKey()&&cancelled[mem.id])return RATE;
     return RATE/2;
   };
+  // מספר ימי איחור לפי שעות ההגעה השמורות (מ-9:05), ביטול איחור של היום לא נחשב
+  const lateDays=(mem)=>fridays.filter(f=>{
+    const t=allArrivals[f]?.[mem.id]||null;
+    if(!t||(f===todayKey()&&cancelled[mem.id]))return false;
+    return toSec(t)>=9*3600+300+arrivalShiftSec(f);
+  }).length;
   const getNet=(mem)=>{
     const d=getData(mem);
     const earned=Math.min(fullAmount, fridays.reduce((s,f)=>s+satValue(mem,f),0));
@@ -360,7 +366,7 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
   };
 
   // רשימת מי שחסר לו או שאיחר, מהסכום הנמוך לגבוה
-  const deducted=members.filter(mem=>{const d=getData(mem);return getNet(mem)<fullAmount||(d.lates||0)>0||(d.absents||0)>0||(d.early||0)>0;}).sort((a,b)=>getNet(a)-getNet(b));
+  const deducted=members.filter(mem=>{const d=getData(mem);return getNet(mem)<fullAmount||lateDays(mem)>0||(d.absents||0)>0||(d.early||0)>0;}).sort((a,b)=>getNet(a)-getNet(b));
   const totalDed=deducted.reduce((s,mem)=>s+(fullAmount-getNet(mem)),0);
   const totalToPay=members.reduce((s,mem)=>s+getNet(mem),0);
 
@@ -461,7 +467,7 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
                   {rows.map(({mem,d,net})=>(
                     <tr key={mem.id} style={{borderBottom:'1px solid #f3f4f6'}}>
                       <td style={{padding:6,fontWeight:700}}>{mem.name}</td>
-                      <td style={{padding:6,color:'#6b7280'}}>{(d.lates||0)>0&&`איחור ×${d.lates} `}{(d.early||0)>0&&`יציאה מוקדמת ×${d.early} `}{(d.absents||0)>0&&`חיסור ×${d.absents}`}</td>
+                      <td style={{padding:6,color:'#6b7280'}}>{lateDays(mem)>0&&`איחור ×${lateDays(mem)} `}{(d.early||0)>0&&`יציאה מוקדמת ×${d.early} `}{(d.absents||0)>0&&`חיסור ×${d.absents}`}</td>
                       <td style={{padding:6,textAlign:'left',fontWeight:800,color:'#15803d'}}>₪{fmt(net)}</td>
                     </tr>
                   ))}
@@ -502,8 +508,9 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
                 <tr style={{borderBottom:'2px solid #e5e7eb'}}>
                   <th style={{padding:6,textAlign:'right'}}>אברך</th>
                   {fridays.map(f=><th key={f} style={{padding:6}}>{f.slice(8)}/{f.slice(5,7)}</th>)}
-                  <th style={{padding:6,color:'#d97706'}}>רשום 9:01–9:05 (לא מנוכה)</th>
-                  <th style={{padding:6,color:'#dc2626'}}>איחור אחרי 9:05 (מנוכה 50)</th>
+                  <th style={{padding:6,color:'#0369a1'}}>בזמן (100 כל אחד)</th>
+                  <th style={{padding:6,color:'#dc2626'}}>איחורים (50 כל אחד)</th>
+                  <th style={{padding:6,color:'#15803d'}}>סה"כ ₪</th>
                 </tr>
               </thead>
               <tbody>
@@ -512,9 +519,10 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
                   return(
                     <tr key={mem.id} style={{borderBottom:'1px solid #f3f4f6'}}>
                       <td style={{padding:6,fontWeight:700,whiteSpace:'nowrap'}}>{mem.name}</td>
-                      {r.times.map((t,i)=><td key={i} style={{padding:6,textAlign:'center'}}>{t||'—'}</td>)}
-                      <td style={{padding:6,textAlign:'center',fontWeight:800,color:'#0369a1'}}>{r.inWindow}</td>
-                      <td style={{padding:6,textAlign:'center',fontWeight:800,color:'#dc2626'}}>{r.late}</td>
+                      {r.times.map((t,i)=><td key={i} style={{padding:6,textAlign:'center'}}>{t||'—'}<div style={{fontSize:11,color:'#6b7280'}}>₪{fmt(satValue(mem,fridays[i]))}</div></td>)}
+                      <td style={{padding:6,textAlign:'center',fontWeight:800,color:'#0369a1'}}>{fridays.filter(f=>satValue(mem,f)===RATE).length}</td>
+                      <td style={{padding:6,textAlign:'center',fontWeight:800,color:'#dc2626'}}>{lateDays(mem)}</td>
+                      <td style={{padding:6,textAlign:'center',fontWeight:800,color:'#15803d'}}>₪{fmt(getNet(mem))}</td>
                     </tr>
                   );
                 })}
@@ -559,7 +567,7 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
             {/* Deductions detail */}
             {(!isFull&&confirmed)&&(
               <div style={{background:'#fffbeb',borderRadius:8,padding:'6px 10px',marginBottom:10,fontSize:12}}>
-                {(d.lates||0)>0&&<span style={{color:'#d97706',marginLeft:10}}>⏰ {d.lates} איחורים — ₪{fmt((d.lates||0)*RATE/2)} (50 לכל איחור)</span>}
+                {lateDays(mem)>0&&<span style={{color:'#d97706',marginLeft:10}}>⏰ {lateDays(mem)} ימי איחור</span>}
                 {(d.absents||0)>0&&<span style={{color:'#dc2626'}}>✕ {d.absents} חיסורים — 0 לשבת (מנוכה פעם אחת בלבד)</span>}
               </div>
             )}
@@ -608,7 +616,7 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
                 <div>
                   <div style={{fontWeight:700,fontSize:15}}>{mem.name}</div>
                   <div style={{fontSize:12,opacity:.8,marginTop:3}}>
-                    {(d.lates||0)>0&&<span style={{marginLeft:10}}>⏰ {d.lates} איחורים</span>}
+                    {lateDays(mem)>0&&<span style={{marginLeft:10}}>⏰ {lateDays(mem)} ימי איחור</span>}
                     {(d.absents||0)>0&&<span>✕ {d.absents} חיסורים</span>}
                   </div>
                 </div>
