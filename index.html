@@ -369,6 +369,8 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
   const deducted=members.filter(mem=>{const d=getData(mem);return getNet(mem)<fullAmount||lateDays(mem)>0||(d.absents||0)>0||(d.early||0)>0;}).sort((a,b)=>getNet(a)-getNet(b));
   const totalDed=deducted.reduce((s,mem)=>s+(fullAmount-getNet(mem)),0);
   const totalToPay=members.reduce((s,mem)=>s+getNet(mem),0);
+  // כשכתוב שם בחיפוש, הסיכום והדוח מציגים רק את האברכים שמתאימים לחיפוש
+  const scoped=search.trim()?members.filter(m=>matchesSearch(m.name,search)):members;
 
   return(
     <div>
@@ -450,10 +452,10 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
         </button>
       </div>
       {showSummary&&(()=>{
-        const rows=deducted.map(mem=>({mem,d:getData(mem),net:getNet(mem)}));
+        const rows=deducted.filter(m=>scoped.includes(m)).map(mem=>({mem,d:getData(mem),net:getNet(mem)}));
         // שטרות: כל אברך מקבל תשלום בנפרד, אז סופרים לכל אחד בנפרד
-        const bills=members.reduce((acc,mem)=>{const n=getNet(mem);acc.n100+=Math.floor(n/100);acc.n50+=(n%100)?1:0;acc.total+=n;return acc;},{n100:0,n50:0,total:0});
-        const pending=members.map(mem=>{
+        const bills=scoped.reduce((acc,mem)=>{const n=getNet(mem);acc.n100+=Math.floor(n/100);acc.n50+=(n%100)?1:0;acc.total+=n;return acc;},{n100:0,n50:0,total:0});
+        const pending=scoped.map(mem=>{
           const early=fridays.map(f=>({f,t:allArrivals[f]?.[mem.id]||null})).filter(x=>x.t).filter(x=>{const v=toSec(x.t),o=arrivalShiftSec(x.f);return v>=9*3600+60+o&&v<9*3600+300+o;}).map(x=>x.t);
           return early.length?{mem,early}:null;
         }).filter(Boolean);
@@ -514,7 +516,7 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
                 </tr>
               </thead>
               <tbody>
-                {members.map(mem=>{
+                {scoped.map(mem=>{
                   const r=reportRow(mem);
                   return(
                     <tr key={mem.id} style={{borderBottom:'1px solid #f3f4f6'}}>
