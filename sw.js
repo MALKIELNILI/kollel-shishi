@@ -1,4 +1,4 @@
-const CACHE='kollel-shishi-v4';
+const CACHE='kollel-shishi-v5';
 
 self.addEventListener('install',e=>{
   self.skipWaiting(); // מפעיל SW חדש מיד ללא המתנה
