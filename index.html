@@ -541,7 +541,8 @@ function MainTab({members,monthData,selMonth,setSelMonth,meirAdded,unlocked}){
         </div>
       )}
 
-      {members.filter(m=>!search||matchesSearch(m.name,search)).map(mem=>{
+      {/* מי שעדיין לא סומן הגעה היום מופיע למעלה; מי שסומן יורד לתחתית (בסדר המקורי בתוך כל קבוצה) */}
+      {members.filter(m=>!search||matchesSearch(m.name,search)).sort((a,b)=>(arrivals[a.id]?1:0)-(arrivals[b.id]?1:0)).map(mem=>{
         const d=getData(mem);
         const net=getNet(mem);
         const isFull=net===fullAmount;
